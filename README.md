@@ -14,15 +14,52 @@ working method required to do that work well.
 It is not a fixed FP&A application. It is not a catalog of prebuilt connectors.
 It is not a universal financial model.
 
-The intended workflow is:
+## Quick start (60 seconds)
 
-1. Open a company workspace with an AI coding agent such as Codex or Claude Code.
-2. Let the agent inspect the files already available.
-3. Answer a short set of unresolved business and data questions.
-4. Review the proposed model and data architecture.
-5. Let the agent build the company-specific models, mappings, connectors, skills,
-   and reports.
-6. Score forecasts against actual outcomes and iterate toward a better result.
+Clone, install, and bootstrap a full FP&A workspace from a 12-month QuickBooks-style P&L CSV:
+
+```bash
+git clone https://github.com/JeffBrines/openfpa
+cd openfpa
+python3 -m venv .venv && source .venv/bin/activate
+python -m pip install -e ".[dev]"
+
+openfpa bootstrap /tmp/ridgeline-demo \
+  --business-name "Ridgeline Chair Co." \
+  --pl examples/ridgeline/quickbooks_pl_monthly.csv \
+  --archetype ecommerce \
+  --opening-cash 350000
+```
+
+No export yet? Start from an archetype preset (`saas`, `ecommerce`, `services`, or `manufacturing`) and 4 numbers:
+
+```bash
+openfpa bootstrap /tmp/acme-saas \
+  --business-name "Acme Cloud" \
+  --archetype saas \
+  --annual-revenue 2400000 \
+  --gross-margin 0.80 \
+  --monthly-fixed-opex 140000 \
+  --opening-cash 600000
+```
+
+In one pass, `openfpa bootstrap` produces:
+
+- **Reconciled baseline model** (`models/generated/bootstrap/config.yaml` + runnable `run_forecast.py` entrypoint), with transparent account classification, empirical fixed vs. variable opex split on monthly data, steady-state opening working capital (no phantom month-1 cash swing), and explicit surfacing of any unclassified rows.
+- **Verified live-formula Excel workbook** (`output/bootstrap-model.xlsx`) with named editable assumptions and real formulas, evaluated in Python against `cashflow_from_config` before shipping.
+- **Executive CFO briefing** (`output/bootstrap-briefing.md`) containing:
+  - **Executable CFO diagnostics** (unclassified accounts, suspected unclosed-month margin spikes, month-1 WC seams, unfinanced cash troughs vs. operating burn, EBITDA-to-FCF conversion gaps, and unmodeled interest/debt);
+  - **Top 3 questions that move cash most** via tornado driver sensitivity (Value-of-Information onboarding instead of polishing noise);
+  - **Base / Downside / Upside scenario band**;
+  - **Day-1 out-of-sample holdout backtest** whenever >=6 monthly periods are present.
+
+Or open the repo in Codex or Claude Code for full agent-led onboarding:
+
+```text
+Help me onboard this company into openfpa.
+The financial files are in ./company-data.
+Inspect them first, then ask me only what you cannot determine.
+```
 
 The company workspace is the product. The Python package is the stable kernel
 inside it. The human points the agent toward the relevant data and business
@@ -43,6 +80,15 @@ or promotion process. openfpa adds:
 - **A tested finance kernel.** Revenue, COGS, operating expenses, working
   capital, debt, tax, cash flow, reconciliation, and reporting primitives live
   in `pyfpa`.
+- **Fast-start bootstrapping with CFO diagnostics.** Go from a single-period or
+  monthly P&L CSV (or 4 starter numbers) to a reconciled draft, scenario band,
+  driver sensitivity ranking, Day-1 holdout score, and live-formula Excel
+  workbook in one command.
+- **Executable guardrails, not just prompts.** Reconciliation fails loudly on
+  blank-account amounts, duplicates, or mismatched Total columns; live-formula
+  Excel workbooks fail verification if any expected line is missing, duplicated,
+  errored, or off-tolerance; research scoring rejects non-finite metrics and
+  promotions against outdated champions.
 - **An agent operating contract.** `AGENTS.md`, `CLAUDE.md`, and the skills in
   `skills/` define how the agent should inspect evidence, ask questions, make
   changes, and validate its work.
@@ -58,29 +104,28 @@ The goal is not deterministic software that produces the same template for
 every company. The goal is a dependable process that helps the AI produce a
 better company-specific result over time.
 
-## How onboarding works
+## Two ways to onboard
 
-For broad company work, the agent starts by inspecting local evidence. It does
-not begin with a long generic questionnaire.
+1. **Fast-start bootstrap (`openfpa bootstrap` / `fpa-bootstrap`).** When you
+   want useful numbers right away, bootstrap from a P&L CSV or business
+   archetype. You get a verified baseline, scenario band, and sensitivity-ranked
+   top 3 questions immediately, while seeding `.fpa/` sources, mappings, and
+   low-confidence inferred intake facts for follow-up refinement.
+2. **Full agent-led onboarding (`fpa-learn-business`).** For broad multi-source
+   company setups, the agent inspects local evidence first, records cited facts
+   and confidence, and asks only unresolved questions in short rounds of at most
+   three. Typical topics cover:
+   - business model, products, customers, segments, and revenue drivers;
+   - seasonality, pricing, unit economics, and major operating constraints;
+   - legal entities, reporting periods, currencies, and consolidation needs;
+   - debt, liquidity, capital spending, and working-capital behavior;
+   - the decisions the CFO needs the model to support;
+   - available systems, exports, folders, and credentials.
 
-It records what it can establish, including sources and confidence, then asks
-only unresolved questions in short rounds. Typical questions cover:
-
-- business model, products, customers, segments, and revenue drivers;
-- seasonality, pricing, unit economics, and major operating constraints;
-- legal entities, reporting periods, currencies, and consolidation needs;
-- debt, liquidity, capital spending, and working-capital behavior;
-- the decisions the CFO needs the model to support;
-- available systems, exports, folders, and credentials.
-
-The first durable outputs are:
-
-- `.fpa/intake.md`;
-- `.fpa/business-profile.md`;
-- `.fpa/decisions/initial-model-architecture.md`.
-
-The agent waits for approval before generating a model or accessing an external
-system. Narrow requests do not force a full company interview.
+The durable onboarding outputs are `.fpa/intake.md`, `.fpa/business-profile.md`,
+and `.fpa/decisions/initial-model-architecture.md`. For full onboarding, the
+agent waits for approval before generating bespoke connectors or models. Narrow
+requests never force a full company interview.
 
 ## Data access is agent-built
 
@@ -219,15 +264,19 @@ command also works as `python3 -m pyfpa.cli <command>`.
 The CLI can:
 
 - initialize and validate the workspace;
+- bootstrap a reconciled baseline forecast, CFO diagnostics, driver sensitivities,
+  scenario band, Day-1 holdout backtest, and verified Excel workbook in one pass;
 - inventory local files and likely financial artifacts;
 - profile CSV, TSV, and Excel tables without changing them;
 - register source provenance, coverage, entities, and currencies;
 - persist exact source-to-model mappings and deliberate ignores;
-- reconcile account-amount CSV files while surfacing duplicates and unmapped values;
+- reconcile account-amount CSV files while failing loudly on blank-account
+  amounts, duplicates, and unmapped values;
 - scaffold company connector bundles from redacted fixtures;
 - execute fixture-mode connector contracts and compare golden mapped totals;
 - show unresolved intake questions;
 - expose source, mapping, model, and research status;
+- export live-formula Excel workbooks from validated configs;
 - run deterministic checks and reports;
 - provide structured context for the AI to continue the work;
 - support non-interactive automation where the operation is deterministic.
@@ -310,67 +359,14 @@ implements host-authenticated access. After the live path has its own
 fixture-backed tests and safe failure behavior, register the recurring command
 with `entrypoint-register --kind connector`.
 
-## Current quick start
-
-Clone the repository and install it into a Python 3.11 or newer environment:
-
-```bash
-git clone https://github.com/JeffBrines/openfpa
-cd openfpa
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e ".[dev]"
-```
-
-Then open the repository in Codex or Claude Code and ask:
-
-```text
-Help me onboard this company into openfpa.
-The financial files are in ./company-data.
-Inspect them first, then ask me only what you cannot determine.
-```
-
-The repository instructions tell the agent to initialize `.fpa/`, inspect local
-evidence, conduct the intake, and stop for architecture approval.
-
-### Fast-start forecast bootstrap
-
-If you want a working baseline forecast in minutes instead of completing full
-onboarding first, run `openfpa bootstrap` against a single-period or monthly P&L
-CSV (or start from 4 numbers with `--archetype saas|ecommerce|services|manufacturing`):
-
-```bash
-# From a 12-month QuickBooks-style P&L CSV
-openfpa bootstrap ./my-company \
-  --business-name "Ridgeline Chair Co." \
-  --pl examples/ridgeline/quickbooks_pl_monthly.csv \
-  --archetype ecommerce \
-  --opening-cash 350000
-
-# Or without a CSV (Day-0 archetype starter)
-openfpa bootstrap ./my-company \
-  --business-name "Acme Cloud" \
-  --archetype saas \
-  --annual-revenue 2400000 \
-  --gross-margin 0.80 \
-  --monthly-fixed-opex 140000 \
-  --opening-cash 600000
-```
-
-In one pass, `openfpa bootstrap` classifies accounts transparently (flagging any
-unclassified rows rather than hiding them), auto-seeds steady-state opening
-working capital, runs executable CFO diagnostics, ranks drivers by cash-trough
-sensitivity so you know which 3 questions matter most, builds a Base / Downside /
-Upside scenario band, runs a Day-1 out-of-sample holdout backtest when >=6 months
-of history exist, and writes a verified live-formula Excel workbook alongside
-`output/bootstrap-briefing.md`.
-
 ## Runnable examples
 
 ### Ridgeline Chair Co.
 
 [`examples/ridgeline/`](examples/ridgeline/) is a synthetic product-company
-example with a monthly forecast, a 13-week cash forecast, and reporting output.
+example with a monthly forecast, a 13-week cash forecast, reporting output, and
+a 12-month QuickBooks-style P&L CSV (`quickbooks_pl_monthly.csv`) for testing
+`openfpa bootstrap`.
 
 ```bash
 python3 examples/ridgeline/run_demo.py
@@ -426,6 +422,10 @@ The base kernel includes:
 
 - monthly P&L and indirect cash-flow modeling;
 - 13-week direct-method cash forecasting;
+- fast-start forecast bootstrapping (`pyfpa.bootstrap`): single-period and
+  monthly P&L CSV ingestion, archetype starters, steady-state opening working
+  capital, executable CFO diagnostics, driver sensitivity ranking, scenario
+  bands, and Day-1 out-of-sample holdout backtesting;
 - revenue, COGS, operating-expense, debt, tax, and working-capital primitives;
 - reconciliation, segment, SKU, and divestiture analysis helpers;
 - CSV ingestion and Markdown or Excel reporting: static value export via
