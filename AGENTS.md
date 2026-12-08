@@ -45,6 +45,7 @@ small, trustworthy accounting kernel.
   - `openfpa experiment-list <company-root>` to review experiment records
   - `openfpa context-pack <company-root> --task "<task>"` to retrieve bounded memory for a task
   - `openfpa onboarding-render <company-root> --proposal-summary "<summary>"` when intake is ready
+  - `openfpa bootstrap <company-root> ...` for fast-start baseline forecasting from a P&L CSV (single-period or monthly) or archetype starter numbers, complete with CFO diagnostics, sensitivity-ranked top questions, scenario band, Day-1 holdout backtest, and verified live-formula Excel export
 - The CLI emits JSON and performs deterministic workspace operations. Read its
   output as evidence; do not treat it as the reasoning engine.
 - If the console script is unavailable in a source checkout, use

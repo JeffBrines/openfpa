@@ -240,11 +240,17 @@ def reconcile_account_table(
             raise ValueError(
                 f"expected columns {account_column!r} and {amount_column!r}, got {fields}"
             )
-        for row in reader:
+        for row_number, row in enumerate(reader, start=2):
             account = (row.get(account_column) or "").strip()
+            raw_amount = (row.get(amount_column) or "").strip()
             if not account:
-                continue
-            rows.append((account, _parse_amount(row.get(amount_column))))
+                if not raw_amount:
+                    continue
+                raise ValueError(
+                    f"row {row_number} has amount {raw_amount!r} with missing "
+                    f"{account_column!r}"
+                )
+            rows.append((account, _parse_amount(raw_amount)))
 
     accounts = [account for account, _ in rows]
     duplicates = sorted(

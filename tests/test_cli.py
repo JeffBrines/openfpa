@@ -282,6 +282,50 @@ def test_reconcile_source_fails_for_unmapped_accounts(tmp_path):
     assert payload["error"]["type"] == "reconciliation_failed"
 
 
+def test_reconcile_source_fails_for_blank_account_with_amount(tmp_path):
+    assert run_cli("init", str(tmp_path)).returncode == 0
+    (tmp_path / "actuals.csv").write_text("Account,Amount\nSales,100\n   ,999\n")
+    assert run_cli(
+        "source-register",
+        str(tmp_path),
+        "--source-id",
+        "gl-actuals",
+        "--kind",
+        "local_file",
+        "--location",
+        "actuals.csv",
+        "--entity",
+        "Acme",
+        "--currency",
+        "USD",
+        "--extraction-method",
+        "Manual export",
+    ).returncode == 0
+    assert run_cli(
+        "mapping-register",
+        str(tmp_path),
+        "--source-id",
+        "gl-actuals",
+        "--source-value",
+        "Sales",
+        "--target",
+        "revenue",
+    ).returncode == 0
+
+    result = run_cli(
+        "reconcile-source",
+        str(tmp_path),
+        "--source-id",
+        "gl-actuals",
+        "--allow-unmapped",
+    )
+
+    assert result.returncode == 1
+    payload = output_json(result)
+    assert payload["error"]["type"] == "reconciliation_failed"
+    assert "row 3" in payload["error"]["message"]
+
+
 def test_reconcile_source_requires_initialized_workspace(tmp_path):
     result = run_cli(
         "reconcile-source",

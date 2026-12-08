@@ -61,3 +61,9 @@ before a challenger replaces the champion.
 For Excel output with working formulas, use `openfpa model-export` or
 `pyfpa.model_to_excel` for the standard monthly model. Run `verify_workbook`
 before delivering. No workbook ships unverified.
+
+When the user wants a fast baseline forecast before completing full onboarding,
+use `openfpa bootstrap` (see `skills/fpa-bootstrap/SKILL.md`) from a single-period
+or monthly P&L CSV or an archetype starter (`saas`, `ecommerce`, `services`,
+`manufacturing`), then focus follow-up questions on `top_questions`, high-severity
+`diagnostics`, and any `unclassified_accounts`.

@@ -151,6 +151,7 @@ def _connector_module(
     return f'''from __future__ import annotations
 
 import csv
+import math
 from pathlib import Path
 
 
@@ -166,6 +167,8 @@ def _parse_amount(raw: str | None) -> float:
     if negative:
         value = value[1:-1]
     amount = float(value)
+    if not math.isfinite(amount):
+        raise ValueError(f"amount must be finite, got {{raw!r}}")
     return -amount if negative else amount
 
 
@@ -180,13 +183,19 @@ def normalize_fixture(path: str | Path) -> dict[str, float]:
             raise ValueError(
                 f"expected columns {{sorted(required)}}, got {{fields}}"
             )
-        for row in reader:
+        for row_number, row in enumerate(reader, start=2):
             account = (row.get(SOURCE_ACCOUNT_COLUMN) or "").strip()
+            raw_amount = (row.get(SOURCE_AMOUNT_COLUMN) or "").strip()
             if not account:
-                continue
+                if not raw_amount:
+                    continue
+                raise ValueError(
+                    f"row {{row_number}} has amount {{raw_amount!r}} with missing "
+                    f"{{SOURCE_ACCOUNT_COLUMN!r}}"
+                )
             if account in result:
                 raise ValueError(f"duplicate account: {{account}}")
-            result[account] = _parse_amount(row.get(SOURCE_AMOUNT_COLUMN))
+            result[account] = _parse_amount(raw_amount)
     return result
 
 

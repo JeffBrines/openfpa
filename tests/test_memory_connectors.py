@@ -208,3 +208,37 @@ def test_validation_detects_golden_total_regression(tmp_path):
         ]
         is False
     )
+
+
+def test_validation_rejects_blank_account_with_amount(tmp_path):
+    source_fixture = fixture(tmp_path / "redacted.csv")
+    scaffold_connector_bundle(
+        tmp_path,
+        name="quickbooks-pl",
+        source_id="gl-actuals",
+        description="Pull and normalize the monthly P&L.",
+        auth_method="host_environment",
+        fixture=source_fixture,
+        account_column="Account",
+        amount_column="Amount",
+        mappings=mappings(),
+    )
+    connector_file = (
+        tmp_path
+        / "connectors"
+        / "generated"
+        / "quickbooks-pl"
+        / "fixtures"
+        / "source.csv"
+    )
+    connector_file.write_text(
+        "Account,Amount\nProduct Revenue,100\nRent,(20)\n   ,999\n"
+    )
+
+    with pytest.raises(RuntimeError, match="row 4.*missing 'Account'"):
+        validate_connector_bundle(
+            tmp_path,
+            name="quickbooks-pl",
+            mappings=mappings(),
+        )
+

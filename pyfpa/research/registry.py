@@ -82,6 +82,10 @@ def promote_challenger(
 ) -> ModelRegistry:
     """Promote a challenger only with an explicit human approval record.
 
+    The epoch must have been evaluated against the registry's current champion.
+    When the registry has no champion yet (initial promotion), ``epoch.champion_id``
+    must be empty (``""``) to match the recorded ``PromotionRecord.from_model``.
+
     When *objective* is provided the stored evaluation is verified by recomputing
     it from the epoch's champion and challenger metrics. This guards against
     hand-edited YAML that asserts promotion_eligible=True with garbage metrics.
@@ -91,6 +95,17 @@ def promote_challenger(
         raise ValueError("promotion requires approved_by")
     if epoch.status != "proposed" or not epoch.evaluation.promotion_eligible:
         raise ValueError("promotion requires a proposed, promotion-eligible epoch")
+    current_champion_id = registry.champion.model_id if registry.champion is not None else ""
+    if epoch.champion_id != current_champion_id:
+        if registry.champion is None:
+            raise ValueError(
+                "registry has no champion; initial promotion requires an empty "
+                f"epoch champion_id, got {epoch.champion_id!r}"
+            )
+        raise ValueError(
+            f"epoch champion {epoch.champion_id!r} does not match current "
+            f"registry champion {current_champion_id!r}"
+        )
     if objective is not None:
         recomputed = evaluate_challenger(
             objective,
