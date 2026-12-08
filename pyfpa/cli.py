@@ -17,6 +17,7 @@ from pyfpa.cli_helpers import (
     _success,
     _write_json,
 )
+from pyfpa.cli_commands.bootstrap import command_bootstrap
 from pyfpa.cli_commands.learning import (
     command_context_pack,
     command_correction_list,
@@ -632,6 +633,40 @@ def build_parser() -> JsonArgumentParser:
     onboarding_render_parser.add_argument("--risk", action="append", default=[])
     onboarding_render_parser.add_argument("--validation-check", action="append", default=[])
     onboarding_render_parser.set_defaults(handler=command_onboarding_render)
+
+    bootstrap_parser = subparsers.add_parser(
+        "bootstrap",
+        help="Quickly bootstrap a forecast, CFO diagnostics, sensitivities, scenarios, and verified Excel workbook",
+    )
+    bootstrap_parser.add_argument("path", nargs="?", default=".")
+    bootstrap_parser.add_argument("--business-name")
+    bootstrap_parser.add_argument("--pl", help="Path to a single-period or multi-month P&L CSV")
+    bootstrap_parser.add_argument(
+        "--archetype",
+        choices=("saas", "ecommerce", "services", "manufacturing"),
+        default="ecommerce",
+    )
+    bootstrap_parser.add_argument("--opening-cash", type=float, default=0.0)
+    bootstrap_parser.add_argument("--annual-revenue", type=float)
+    bootstrap_parser.add_argument("--monthly-fixed-opex", type=float)
+    bootstrap_parser.add_argument("--gross-margin", type=float)
+    bootstrap_parser.add_argument("--variable-opex-pct", type=float)
+    bootstrap_parser.add_argument("--growth-rate", type=float)
+    bootstrap_parser.add_argument("--start-month")
+    bootstrap_parser.add_argument("--horizon-months", type=int, default=12)
+    bootstrap_parser.add_argument("--source-months", type=int, default=12)
+    bootstrap_parser.add_argument("--dso", type=float)
+    bootstrap_parser.add_argument("--dpo", type=float)
+    bootstrap_parser.add_argument("--dio", type=float)
+    bootstrap_parser.add_argument("--tax-rate", type=float)
+    bootstrap_parser.add_argument("--da-monthly", type=float, default=0.0)
+    bootstrap_parser.add_argument("--capex-monthly", type=float, default=0.0)
+    bootstrap_parser.add_argument("--debt-balance", type=float, default=0.0)
+    bootstrap_parser.add_argument("--debt-rate", type=float, default=0.08)
+    bootstrap_parser.add_argument("--debt-principal", type=float, default=0.0)
+    bootstrap_parser.add_argument("--no-excel", action="store_true")
+    bootstrap_parser.add_argument("--skip-verify", action="store_true")
+    bootstrap_parser.set_defaults(handler=command_bootstrap)
 
     return parser
 

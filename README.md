@@ -210,6 +210,7 @@ openfpa experiment-list
 openfpa context-pack
 openfpa onboarding-render
 openfpa model-export
+openfpa bootstrap
 ```
 
 In a source checkout without the `openfpa` console script installed, every
@@ -332,6 +333,38 @@ Inspect them first, then ask me only what you cannot determine.
 The repository instructions tell the agent to initialize `.fpa/`, inspect local
 evidence, conduct the intake, and stop for architecture approval.
 
+### Fast-start forecast bootstrap
+
+If you want a working baseline forecast in minutes instead of completing full
+onboarding first, run `openfpa bootstrap` against a single-period or monthly P&L
+CSV (or start from 4 numbers with `--archetype saas|ecommerce|services|manufacturing`):
+
+```bash
+# From a 12-month QuickBooks-style P&L CSV
+openfpa bootstrap ./my-company \
+  --business-name "Ridgeline Chair Co." \
+  --pl examples/ridgeline/quickbooks_pl_monthly.csv \
+  --archetype ecommerce \
+  --opening-cash 350000
+
+# Or without a CSV (Day-0 archetype starter)
+openfpa bootstrap ./my-company \
+  --business-name "Acme Cloud" \
+  --archetype saas \
+  --annual-revenue 2400000 \
+  --gross-margin 0.80 \
+  --monthly-fixed-opex 140000 \
+  --opening-cash 600000
+```
+
+In one pass, `openfpa bootstrap` classifies accounts transparently (flagging any
+unclassified rows rather than hiding them), auto-seeds steady-state opening
+working capital, runs executable CFO diagnostics, ranks drivers by cash-trough
+sensitivity so you know which 3 questions matter most, builds a Base / Downside /
+Upside scenario band, runs a Day-1 out-of-sample holdout backtest when >=6 months
+of history exist, and writes a verified live-formula Excel workbook alongside
+`output/bootstrap-briefing.md`.
+
 ## Runnable examples
 
 ### Ridgeline Chair Co.
@@ -418,6 +451,7 @@ before it is used. For cadences or layouts the kernel does not cover, compose
 
 The repository includes skills for:
 
+- fast-start forecast bootstrapping from a P&L CSV or archetype starter;
 - learning the business;
 - scaffolding an initial model;
 - configuring actuals and data access;
@@ -438,6 +472,7 @@ underlying workflow is not intended to be Claude-only.
 |---|---|
 | Finance kernel and reporting | Built |
 | 13-week cash model | Built |
+| Fast-start forecast bootstrap (P&L + archetypes + diagnostics) | Built |
 | Agent onboarding contract | Built |
 | Durable `.fpa` workspace | Built |
 | Active memory retrieval | Built |

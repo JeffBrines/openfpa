@@ -54,6 +54,13 @@ def test_all_matches_public_api():
         "load_research_objective", "save_research_objective",
         "Portfolio", "load_portfolio", "mine_priors", "find_recurring_skills",
         "validate_prior", "promote_prior", "promote_skill", "seed_from_library",
+        "ARCHETYPES", "AccountClassification", "ArchetypeDefaults", "ArchetypeName",
+        "BootstrapAssumption", "BootstrapResult", "CfoDiagnostic", "MonthlyPL",
+        "ScenarioSummary", "SensitivityDriver", "bootstrap_from_archetype",
+        "bootstrap_from_pl", "build_scenario_band", "classify_accounts",
+        "config_from_archetype", "get_archetype", "parse_period_header",
+        "rank_driver_sensitivities", "read_monthly_pl_csv", "render_bootstrap_briefing",
+        "run_cfo_diagnostics", "steady_state_opening_balances", "write_bootstrap_workspace",
     }, "pyfpa.__all__ must exactly match expected public API"
 
 
