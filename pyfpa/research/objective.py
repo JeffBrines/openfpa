@@ -12,7 +12,7 @@ MetricDirection = Literal["lower", "higher"]
 
 class MetricObjective(BaseModel):
     name: str
-    weight: float = Field(gt=0)
+    weight: float = Field(gt=0, allow_inf_nan=False)
     direction: MetricDirection = "lower"
 
 
@@ -21,9 +21,9 @@ class ResearchObjective(BaseModel):
 
     metrics: list[MetricObjective]
     hard_checks: list[str] = Field(default_factory=list)
-    min_improvement: float = Field(default=0.0, ge=0)
-    complexity_penalty: float = Field(default=0.0, ge=0)
-    max_metric_regression: float | None = Field(default=None, gt=0)
+    min_improvement: float = Field(default=0.0, ge=0, allow_inf_nan=False)
+    complexity_penalty: float = Field(default=0.0, ge=0, allow_inf_nan=False)
+    max_metric_regression: float | None = Field(default=None, gt=0, allow_inf_nan=False)
     """Hard guard on raw per-metric regression. When set, a challenger whose raw
     (pre-clamp) improvement on ANY metric falls below -max_metric_regression is
     never promotion eligible, regardless of its weighted score. This keeps the

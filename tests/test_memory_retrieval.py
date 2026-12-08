@@ -59,3 +59,26 @@ def test_generated_index_does_not_index_itself(tmp_path):
     rebuilt = build_memory_index(tmp_path)
 
     assert [entry.path for entry in rebuilt.entries] == ["MEMORY.md"]
+
+
+def test_memory_index_emits_posix_paths_on_windows(tmp_path, monkeypatch):
+    from pathlib import Path, PureWindowsPath
+
+    (tmp_path / "corrections").mkdir()
+    (tmp_path / "corrections" / "collections.md").write_text(
+        "# Collections\n\nCustomers pay late.\n"
+    )
+
+    real_relative_to = Path.relative_to
+
+    def windows_relative_to(self, *other):
+        rel = real_relative_to(self, *other)
+        return PureWindowsPath(*rel.parts)
+
+    monkeypatch.setattr(Path, "relative_to", windows_relative_to)
+
+    index = build_memory_index(tmp_path)
+
+    assert [entry.path for entry in index.entries] == ["corrections/collections.md"]
+    assert all("\\" not in entry.path for entry in index.entries)
+

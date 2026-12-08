@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Literal
 
@@ -20,6 +21,11 @@ EpochStatus = Literal["generated", "evaluated", "discarded", "proposed", "promot
 IMPROVEMENT_CLAMP = 1.0
 
 
+def _require_finite(value: float, label: str) -> None:
+    if not math.isfinite(value):
+        raise ValueError(f"{label} must be finite, got {value!r}")
+
+
 class EpochEvaluation(BaseModel):
     champion_metrics: dict[str, float]
     challenger_metrics: dict[str, float]
@@ -30,6 +36,18 @@ class EpochEvaluation(BaseModel):
     hard_checks_passed: bool
     regression_guard_passed: bool = True
     promotion_eligible: bool
+
+    @model_validator(mode="after")
+    def _validate_finite_numbers(self) -> "EpochEvaluation":
+        for name, value in self.champion_metrics.items():
+            _require_finite(value, f"champion metric {name!r}")
+        for name, value in self.challenger_metrics.items():
+            _require_finite(value, f"challenger metric {name!r}")
+        for name, value in self.per_metric_improvement.items():
+            _require_finite(value, f"per-metric improvement {name!r}")
+        for field_name in ("weighted_improvement", "complexity_cost", "objective_gain"):
+            _require_finite(getattr(self, field_name), field_name)
+        return self
 
 
 class ResearchEpoch(BaseModel):
@@ -78,6 +96,13 @@ def evaluate_challenger(
     missing_checks = [name for name in objective.hard_checks if name not in check_results]
     if missing_checks:
         raise ValueError(f"missing hard checks: {missing_checks}")
+
+    _require_finite(champion_complexity, "champion_complexity")
+    _require_finite(challenger_complexity, "challenger_complexity")
+    for name, value in champion_metrics.items():
+        _require_finite(value, f"champion metric {name!r}")
+    for name, value in challenger_metrics.items():
+        _require_finite(value, f"challenger metric {name!r}")
 
     total_weight = sum(metric.weight for metric in objective.metrics)
     improvements: dict[str, float] = {}

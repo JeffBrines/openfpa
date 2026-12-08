@@ -243,3 +243,78 @@ def test_regression_guard_disabled_by_default():
         _guard_checks(),
     )
     assert result.regression_guard_passed is True
+
+
+@pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), float("-inf")])
+@pytest.mark.parametrize("direction", ["lower", "higher"])
+@pytest.mark.parametrize("side", ["champion", "challenger"])
+def test_evaluate_challenger_rejects_non_finite_metrics(bad_value, direction, side):
+    objective = ResearchObjective(
+        metrics=[MetricObjective(name="cash_error", weight=1.0, direction=direction)],
+        hard_checks=["reconcile"],
+        min_improvement=0.05,
+        max_metric_regression=0.5,
+    )
+    champion = {"cash_error": bad_value if side == "champion" else 0.2}
+    challenger = {"cash_error": bad_value if side == "challenger" else 0.1}
+    with pytest.raises(ValueError, match="must be finite"):
+        evaluate_challenger(
+            objective,
+            champion,
+            challenger,
+            [ExperimentCheck(name="reconcile", result="pass")],
+        )
+
+
+def test_evaluate_challenger_rejects_non_finite_complexity():
+    with pytest.raises(ValueError, match="must be finite"):
+        evaluate_challenger(
+            _objective(),
+            {"cash_error": 0.20, "bias_control": 0.80},
+            {"cash_error": 0.10, "bias_control": 0.88},
+            _checks(),
+            challenger_complexity=float("nan"),
+        )
+
+
+@pytest.mark.parametrize("yaml_token", [".nan", ".inf", "-.inf"])
+def test_load_epoch_rejects_non_finite_stored_evaluation(tmp_path, yaml_token):
+    path = tmp_path / "bad.epoch.yaml"
+    path.write_text(
+        "schema_version: 1\n"
+        "epoch_id: bad-epoch\n"
+        "created: '2026-10-18'\n"
+        "status: proposed\n"
+        "hypothesis: Synthetic\n"
+        "champion_id: a\n"
+        "challenger_id: b\n"
+        "checks:\n"
+        "  - name: reconcile\n"
+        "    result: pass\n"
+        "evaluation:\n"
+        "  champion_metrics:\n"
+        "    cash_error: 0.2\n"
+        "  challenger_metrics:\n"
+        f"    cash_error: {yaml_token}\n"
+        "  per_metric_improvement:\n"
+        "    cash_error: 1.0\n"
+        "  weighted_improvement: 1.0\n"
+        "  complexity_cost: 0.0\n"
+        "  objective_gain: 1.0\n"
+        "  hard_checks_passed: true\n"
+        "  regression_guard_passed: true\n"
+        "  promotion_eligible: true\n"
+    )
+    with pytest.raises(ValidationError, match="must be finite"):
+        load_epoch(path)
+
+
+def test_research_objective_rejects_non_finite_parameters():
+    with pytest.raises(ValidationError):
+        MetricObjective(name="cash_error", weight=float("inf"))
+    with pytest.raises(ValidationError):
+        ResearchObjective(
+            metrics=[MetricObjective(name="cash_error", weight=1.0)],
+            max_metric_regression=float("inf"),
+        )
+

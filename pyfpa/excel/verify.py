@@ -36,11 +36,15 @@ def verify_workbook(
     expected: pd.DataFrame,
     *,
     rel_tol: float = 1e-6,
+    allow_missing_lines: bool = False,
 ) -> VerifyReport:
-    """Evaluate the workbook's formulas in Python and compare every Model-sheet
-    line that matches a column of ``expected``, month by month.
+    """Evaluate the workbook's formulas in Python and compare every expected
+    line against the Model sheet, month by month.
 
-    NaN or unevaluated cells are failures, never skipped.
+    Missing expected lines, duplicate Model-sheet labels, non-finite values,
+    and unevaluated or errored cells are failures. Pass
+    ``allow_missing_lines=True`` only when intentionally verifying a partial
+    workbook against a wider expected DataFrame.
 
     Key format confirmed against formulas 1.3.4:
         ``'[<filename_exact_case>]MODEL'!<COL><ROW>``
@@ -52,10 +56,11 @@ def verify_workbook(
 
     wb = load_workbook(path)
     model_ws = wb["Model"]
-    labels = {
-        model_ws.cell(row=r, column=1).value: r
-        for r in range(2, model_ws.max_row + 1)
-    }
+    label_rows: dict[object, list[int]] = {}
+    for r in range(2, model_ws.max_row + 1):
+        label = model_ws.cell(row=r, column=1).value
+        if label is not None:
+            label_rows.setdefault(label, []).append(r)
 
     # The formulas library preserves the original filename casing for the book
     # part and uppercases the sheet name. Confirmed format: "'[m.xlsx]MODEL'!B3"
@@ -66,19 +71,29 @@ def verify_workbook(
     lines = 0
 
     for line in expected.columns:
-        if line not in labels:
+        rows = label_rows.get(line)
+        if not rows:
+            if not allow_missing_lines:
+                failures.append(f"{line}: expected row missing from Model sheet")
+            continue
+        if len(rows) > 1:
+            failures.append(
+                f"{line}: duplicate row labels on Model sheet (rows {rows})"
+            )
             continue
         lines += 1
-        row = labels[line]
+        row = rows[0]
         for m_idx in range(len(expected.index)):
             col_letter = get_column_letter(2 + m_idx)
-            ref = f"'[{path.name}]MODEL'!{col_letter}{row}"
+            ref = f"'{book_tag}'!{col_letter}{row}"
             if ref not in solution:
-                failures.append(f"{line} month {m_idx + 1}: cell not evaluated (key {ref!r} missing)")
+                failures.append(
+                    f"{line} month {m_idx + 1}: cell not evaluated (key {ref!r} missing)"
+                )
                 continue
             raw = solution[ref].value[0][0]
-            if raw is None or (isinstance(raw, float) and math.isnan(raw)):
-                failures.append(f"{line} month {m_idx + 1}: workbook returned NaN/None")
+            if raw is None or isinstance(raw, bool):
+                failures.append(f"{line} month {m_idx + 1}: workbook returned {raw!r}")
                 continue
             if not isinstance(raw, (int, float)):
                 # Excel error sentinels (#DIV/0!, #VALUE!, ...) arrive as XlError
@@ -86,7 +101,13 @@ def verify_workbook(
                 failures.append(f"{line} month {m_idx + 1}: workbook returned error {raw!s}")
                 continue
             got = float(raw)
+            if not math.isfinite(got):
+                failures.append(f"{line} month {m_idx + 1}: workbook returned non-finite {got!r}")
+                continue
             want = float(expected[line].iloc[m_idx])
+            if not math.isfinite(want):
+                failures.append(f"{line} month {m_idx + 1}: expected value is non-finite {want!r}")
+                continue
             # Hybrid tolerance: relative above magnitude 1, absolute below it,
             # so zero-valued lines (e.g. tax with full NOL cover) stay checkable.
             denom = max(abs(want), 1.0)

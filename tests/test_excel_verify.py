@@ -75,3 +75,54 @@ def test_verify_fails_cleanly_on_excel_error_cell(tmp_path):
     report = verify_workbook(path, cashflow_from_config(cfg))
     assert not report.passed
     assert any("error" in f.lower() for f in report.failures)
+
+
+def test_verify_fails_when_expected_row_renamed_and_corrupted(tmp_path):
+    from openpyxl import load_workbook
+
+    cfg = _simple_cfg()
+    expected = cashflow_from_config(cfg)
+    path = tmp_path / "m.xlsx"
+    model_to_excel(cfg, path)
+
+    wb = load_workbook(path)
+    model = wb["Model"]
+    row = next(
+        r for r in range(2, model.max_row + 1)
+        if model.cell(row=r, column=1).value == "ending_cash"
+    )
+    model.cell(row=row, column=1, value="Cash balance")
+    for col in range(2, 2 + cfg.horizon_months):
+        model.cell(row=row, column=col, value="=999999999")
+    wb.save(path)
+
+    report = verify_workbook(path, expected)
+    assert not report.passed
+    assert report.lines_checked == len(expected.columns) - 1
+    assert any("ending_cash" in f and "missing" in f for f in report.failures)
+
+    partial = verify_workbook(path, expected, allow_missing_lines=True)
+    assert partial.passed
+    assert partial.lines_checked == len(expected.columns) - 1
+
+
+def test_verify_fails_on_duplicate_model_sheet_label(tmp_path):
+    from openpyxl import load_workbook
+
+    cfg = _simple_cfg()
+    expected = cashflow_from_config(cfg)
+    path = tmp_path / "m.xlsx"
+    model_to_excel(cfg, path)
+
+    wb = load_workbook(path)
+    model = wb["Model"]
+    dup_row = model.max_row + 1
+    model.cell(row=dup_row, column=1, value="ending_cash")
+    for col in range(2, 2 + cfg.horizon_months):
+        model.cell(row=dup_row, column=col, value="=999999999")
+    wb.save(path)
+
+    report = verify_workbook(path, expected)
+    assert not report.passed
+    assert any("ending_cash" in f and "duplicate" in f for f in report.failures)
+

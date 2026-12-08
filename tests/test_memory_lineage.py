@@ -161,3 +161,46 @@ def test_ignored_mapping_does_not_count_as_unmapped(tmp_path):
     assert result["passed"] is True
     assert result["ignored"] == ["Subtotal"]
     assert result["unmapped"] == []
+
+
+@pytest.mark.parametrize("bad_row", [",999", "   ,999", "  ,(50)", ",0"])
+def test_reconcile_rejects_blank_account_with_amount(tmp_path, bad_row):
+    path = tmp_path / "actuals.csv"
+    path.write_text(f"Account,Amount\nSales,100\n{bad_row}\n")
+    mappings = MappingRegistry(mappings=[
+        MappingRule(source_id="gl-actuals", source_value="Sales", target="revenue"),
+    ])
+
+    with pytest.raises(ValueError, match="row 3.*missing 'Account'"):
+        reconcile_account_table(
+            path,
+            source_id="gl-actuals",
+            mappings=mappings,
+            account_column="Account",
+            amount_column="Amount",
+            expected={"revenue": 100},
+            tolerance=0,
+        )
+
+
+def test_reconcile_skips_fully_empty_rows(tmp_path):
+    path = tmp_path / "actuals.csv"
+    path.write_text("Account,Amount\nSales,100\n,\n   ,   \n\n")
+    mappings = MappingRegistry(mappings=[
+        MappingRule(source_id="gl-actuals", source_value="Sales", target="revenue"),
+    ])
+
+    result = reconcile_account_table(
+        path,
+        source_id="gl-actuals",
+        mappings=mappings,
+        account_column="Account",
+        amount_column="Amount",
+        expected={"revenue": 100},
+        tolerance=0,
+    )
+
+    assert result["passed"] is True
+    assert result["row_count"] == 1
+    assert result["source_total"] == 100.0
+
